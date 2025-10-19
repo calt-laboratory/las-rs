@@ -1,3 +1,4 @@
+use crate::extra_bytes::ExtraBytesField;
 use crate::{point::Error, Result};
 use std::fmt;
 
@@ -155,6 +156,23 @@ impl Format {
         len
     }
 
+    /// Increases [`Format::extra_bytes`] by the size of the provided field's type.
+    pub fn add_extra_field(&mut self, field: &ExtraBytesField) {
+        self.extra_bytes = self
+            .extra_bytes
+            .saturating_add(field.data_type.size_in_bytes());
+    }
+
+    /// Adds multiple extra-byte fields by repeatedly calling [`Format::add_extra_field`].
+    pub fn add_extra_fields<I>(&mut self, fields: I)
+    where
+        I: IntoIterator<Item = ExtraBytesField>,
+    {
+        for f in fields {
+            self.add_extra_field(&f);
+        }
+    }
+
     /// Converts this point format to a u8.
     ///
     /// Can return an error if there is an invalid combination of attributes.
@@ -244,6 +262,7 @@ impl fmt::Display for Format {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::extra_bytes::ExtraBytesType;
 
     macro_rules! format {
         ($name:ident, $n:expr_2021, $expected:expr_2021, $len:expr_2021) => {
@@ -433,5 +452,13 @@ mod tests {
         } else {
             assert!(format.to_u8().is_err());
         }
+    }
+
+    #[test]
+    fn add_extra_field_increases_len() {
+        let mut fmt = Format::new(0).unwrap();
+        let base = fmt.len();
+        fmt.add_extra_field(&ExtraBytesField::new("rbl", ExtraBytesType::F32));
+        assert_eq!(fmt.len(), base + 4);
     }
 }
